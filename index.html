@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mesai Sayacı</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#121c33;
+      --muted:#93a4c7;
+      --text:#e7eeff;
+      --accent:#66e3a2;
+      --danger:#ff6b6b;
+      --line:rgba(255,255,255,.08);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 0%, #1b2a52 0%, var(--bg) 50%),
+                  radial-gradient(1000px 700px at 90% 20%, #153a2a 0%, transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .app{ width:min(520px, 100%); }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius:20px;
+      padding:18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+      backdrop-filter: blur(8px);
+    }
+    .header{ display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+    .dot{
+      width:12px;height:12px;border-radius:50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(102,227,162,.12);
+      flex:0 0 auto;
+    }
+    h1{ font-size:18px;margin:0;letter-spacing:.2px; }
+    .sub{ margin:2px 0 0 0; font-size:12px;color:var(--muted); }
+
+    .section{ margin-top:14px; border-top:1px solid var(--line); padding-top:14px; }
+    label{ font-size:12px;color:var(--muted); display:block;margin-bottom:6px; }
+
+    input[type="time"]{
+      width:100%;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.25);
+      color:var(--text);
+      font-size:16px;
+      outline:none;
+    }
+    input[type="time"]:focus{ border-color: rgba(102,227,162,.45); }
+
+    .row{ display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+
+    button{
+      cursor:pointer;
+      padding:12px 14px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(102,227,162,.14);
+      color: var(--text);
+      font-weight:700;
+      letter-spacing:.2px;
+      flex:1;
+      min-width:140px;
+    }
+    button:hover{ background: rgba(102,227,162,.22); }
+
+    .ghost{ background: rgba(255,255,255,.06); }
+    .ghost:hover{ background: rgba(255,255,255,.10); }
+
+    .warn{
+      margin-top:10px;
+      color: var(--danger);
+      font-size:13px;
+      display:none;
+    }
+
+    .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:10px; }
+
+    .pill{
+      border:1px solid var(--line);
+      border-radius:16px;
+      padding:12px;
+      background: rgba(0,0,0,.20);
+    }
+    .pill .k{font-size:12px;color:var(--muted)}
+    .pill .v{font-size:18px;margin-top:4px;font-weight:800}
+
+    .big{
+      margin-top:12px;
+      border:1px solid var(--line);
+      border-radius:18px;
+      padding:16px;
+      background: rgba(0,0,0,.20);
+      text-align:center;
+    }
+    .big .k{font-size:12px;color:var(--muted); margin-bottom:6px;}
+    .big .v{font-size:34px;font-weight:900; letter-spacing:.8px;}
+
+    .completed{
+      display:none;
+      margin-top:12px;
+      border:1px solid rgba(102,227,162,.25);
+      background: rgba(102,227,162,.10);
+      border-radius:18px;
+      padding:14px;
+      text-align:center;
+    }
+    .completed .title{ font-weight:900; font-size:18px; margin-bottom:6px; }
+    .completed .msg{ color: var(--text); opacity:.95; font-size:14px; line-height:1.4; }
+
+    .footer{
+      margin-top:12px;
+      font-size:12px;
+      color: var(--muted);
+      text-align:center;
+      opacity:.9;
+    }
+    .hidden{ display:none; }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header">
+        <div class="dot" id="statusDot"></div>
+        <div>
+          <h1>Mesai Sayacı</h1>
+          <p class="sub" id="todayText">Bugün</p>
+        </div>
+      </div>
+
+      <!-- Setup (ask start time) -->
+      <div id="setup">
+        <div class="section">
+          <label for="startTime">Bugün işe kaçta girdin? (07:30–09:00)</label>
+          <input id="startTime" type="time" step="60" />
+          <div class="warn" id="warn"></div>
+
+          <div class="row">
+            <button id="btnStart">Mesaiyi Başlat</button>
+            <button class="ghost" id="btnClear" title="Bugünkü kaydı sıfırlar">Sıfırla</button>
+          </div>
+        </div>
+
+        <div class="footer">
+          Giriş saatini kaydeder. Uygulamayı kapatsan bile bugün içinde devam eder.
+        </div>
+      </div>
+
+      <!-- Running -->
+      <div id="running" class="hidden">
+        <div class="section">
+          <div class="grid">
+            <div class="pill">
+              <div class="k">Giriş</div>
+              <div class="v" id="uiStart">--:--</div>
+            </div>
+            <div class="pill">
+              <div class="k">Mesai Bitiş</div>
+              <div class="v" id="uiEnd">--:--</div>
+            </div>
+          </div>
+
+          <div class="big">
+            <div class="k">Mesai bitimine kalan</div>
+            <div class="v" id="uiRemain">--:--:--</div>
+          </div>
+
+          <div class="row">
+            <button class="ghost" id="btnEdit">Giriş Saatini Değiştir</button>
+            <button class="ghost" id="btnClear2">Bugünü Sıfırla</button>
+          </div>
+
+          <div class="completed" id="completedBox">
+            <div class="title">Mesai tamamlandı ✅</div>
+            <div class="msg" id="goodEveningMsg"></div>
+          </div>
+        </div>
+
+        <div class="footer">
+          Mesai süresi: <b>10 saat</b> • Saat aralığı: <b>07:30–09:00</b>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======= Config =======
+    const SHIFT_HOURS = 10;
+    const MIN_MINUTES = 7 * 60 + 30; // 07:30
+    const MAX_MINUTES = 9 * 60 + 0;  // 09:00
+
+    const LS_KEY_DATE = "mesai_date";          // YYYY-MM-DD key for storage
+    const LS_KEY_START_MIN = "mesai_start_minutes";
+
+    const messages = [
+      "İyi akşamlar Berke! Bugün de efsane çıktın işin içinden.",
+      "Mesai bitti 🎉 İyi akşamlar Berke, dinlenmeyi hak ettin.",
+      "Kapanışı yaptık! İyi akşamlar Berke 👋",
+      "Bugünlük bu kadar! İyi akşamlar Berke, keyfin bol olsun.",
+      "Mesai tamam ✅ İyi akşamlar Berke!",
+      "Çıkış saati geldi! İyi akşamlar Berke, rahatla biraz.",
+      "Günün görevleri bitti 😄 İyi akşamlar Berke!",
+      "Tebrikler, mesaiyi bitirdin! İyi akşamlar Berke.",
+      "Şimdi dinlenme zamanı. İyi akşamlar Berke 🌙",
+      "Mesai kapandı, mod: huzur. İyi akşamlar Berke!"
+    ];
+
+    // ======= Helpers =======
+    function pad2(n){ return String(n).padStart(2,"0"); }
+
+    function todayKey(d = new Date()){
+      // local date key for storage: YYYY-MM-DD
+      const y = d.getFullYear();
+      const m = pad2(d.getMonth()+1);
+      const day = pad2(d.getDate());
+      return `${y}-${m}-${day}`;
+    }
+
+    function todayDisplay(d = new Date()){
+      // display date: dd/MM/yyyy
+      const day = pad2(d.getDate());
+      const m = pad2(d.getMonth()+1);
+      const y = d.getFullYear();
+      return `${day}/${m}/${y}`;
+    }
+
+    function timeToMinutes(hhmm){
+      const [h,m] = hhmm.split(":").map(Number);
+      return h*60 + m;
+    }
+
+    function minutesToTime(mins){
+      mins = ((mins % (24*60)) + (24*60)) % (24*60);
+      const h = Math.floor(mins/60);
+      const m = mins % 60;
+      return `${pad2(h)}:${pad2(m)}`;
+    }
+
+    function buildDateWithToday(minutes){
+      const now = new Date();
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      d.setMinutes(minutes);
+      return d;
+    }
+
+    function formatHMS(ms){
+      const total = Math.max(0, Math.floor(ms/1000));
+      const h = Math.floor(total/3600);
+      const m = Math.floor((total%3600)/60);
+      const s = total%60;
+      return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+    }
+
+    function show(el){ el.classList.remove("hidden"); }
+    function hide(el){ el.classList.add("hidden"); }
+
+    function setWarn(text){
+      warn.textContent = text || "";
+      warn.style.display = text ? "block" : "none";
+    }
+
+    function randomMessage(){
+      const idx = Math.floor(Math.random()*messages.length);
+      return messages[idx];
+    }
+
+    // ======= Elements =======
+    const setup = document.getElementById("setup");
+    const running = document.getElementById("running");
+    const startTime = document.getElementById("startTime");
+    const warn = document.getElementById("warn");
+    const todayText = document.getElementById("todayText");
+    const statusDot = document.getElementById("statusDot");
+
+    const uiStart = document.getElementById("uiStart");
+    const uiEnd = document.getElementById("uiEnd");
+    const uiRemain = document.getElementById("uiRemain");
+
+    const completedBox = document.getElementById("completedBox");
+    const goodEveningMsg = document.getElementById("goodEveningMsg");
+
+    const btnStart = document.getElementById("btnStart");
+    const btnClear = document.getElementById("btnClear");
+    const btnClear2 = document.getElementById("btnClear2");
+    const btnEdit = document.getElementById("btnEdit");
+
+    // ======= State =======
+    let timer = null;
+    let endDateTime = null;
+    let storedStartMinutes = null;
+    let completionShown = false;
+
+    // ======= Core =======
+    function loadTodayIfExists(){
+      const savedDate = localStorage.getItem(LS_KEY_DATE);
+      const savedStart = localStorage.getItem(LS_KEY_START_MIN);
+
+      todayText.textContent = `Bugün: ${todayDisplay(new Date())}`;
+
+      const today = todayKey();
+      if(savedDate === today && savedStart !== null){
+        storedStartMinutes = parseInt(savedStart, 10);
+        if(Number.isFinite(storedStartMinutes)){
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function clearToday(){
+      localStorage.removeItem(LS_KEY_DATE);
+      localStorage.removeItem(LS_KEY_START_MIN);
+      storedStartMinutes = null;
+      endDateTime = null;
+      completionShown = false;
+      stopTimer();
+      showSetup();
+    }
+
+    function saveStart(minutes){
+      localStorage.setItem(LS_KEY_DATE, todayKey());
+      localStorage.setItem(LS_KEY_START_MIN, String(minutes));
+      storedStartMinutes = minutes;
+    }
+
+    function computeEndDateTime(startMinutes){
+      const endMinutes = startMinutes + SHIFT_HOURS*60;
+      return buildDateWithToday(endMinutes);
+    }
+
+    function showSetup(){
+      setWarn("");
+      statusDot.style.background = "#66e3a2";
+      statusDot.style.boxShadow = "0 0 0 6px rgba(102,227,162,.12)";
+      show(setup);
+      hide(running);
+      completedBox.style.display = "none";
+    }
+
+    function showRunning(){
+      hide(setup);
+      show(running);
+      completedBox.style.display = "none";
+      completionShown = false;
+
+      const startTxt = minutesToTime(storedStartMinutes);
+      uiStart.textContent = startTxt;
+
+      endDateTime = computeEndDateTime(storedStartMinutes);
+      uiEnd.textContent = `${pad2(endDateTime.getHours())}:${pad2(endDateTime.getMinutes())}`;
+
+      startTimer();
+      tick(); // immediate update
+    }
+
+    function validateStart(minutes){
+      if(!Number.isFinite(minutes)) return "Lütfen bir giriş saati seç.";
+      if(minutes < MIN_MINUTES || minutes > MAX_MINUTES){
+        return "Giriş saati 07:30–09:00 arası olmalı.";
+      }
+      return null;
+    }
+
+    function startTimer(){
+      stopTimer();
+      timer = setInterval(tick, 1000);
+    }
+
+    function stopTimer(){
+      if(timer){
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    function tick(){
+      // auto-reset if day changed
+      const savedDate = localStorage.getItem(LS_KEY_DATE);
+      if(savedDate && savedDate !== todayKey()){
+        clearToday();
+        return;
+      }
+
+      if(!endDateTime) return;
+
+      const now = new Date();
+      const remainingMs = endDateTime - now;
+
+      if(remainingMs > 0){
+        statusDot.style.background = "#66e3a2";
+        statusDot.style.boxShadow = "0 0 0 6px rgba(102,227,162,.12)";
+        uiRemain.textContent = formatHMS(remainingMs);
+        completedBox.style.display = "none";
+      }else{
+        statusDot.style.background = "#ffcc66";
+        statusDot.style.boxShadow = "0 0 0 6px rgba(255,204,102,.14)";
+        uiRemain.textContent = "00:00:00";
+
+        if(!completionShown){
+          completionShown = true;
+          goodEveningMsg.textContent = randomMessage();
+          completedBox.style.display = "block";
+        }
+      }
+    }
+
+    // ======= Events =======
+    btnStart.addEventListener("click", () => {
+      const val = startTime.value;
+      const mins = val ? timeToMinutes(val) : NaN;
+      const err = validateStart(mins);
+      if(err){
+        setWarn(err);
+        return;
+      }
+      saveStart(mins);
+      showRunning();
+    });
+
+    // PC'de Enter'a basınca "Mesaiyi Başlat" çalışsın (setup ekranındayken)
+    document.addEventListener("keydown", (e) => {
+      if(e.key !== "Enter") return;
+
+      // Sadece setup görünürken tetikle
+      const setupVisible = !setup.classList.contains("hidden");
+      if(!setupVisible) return;
+
+      // Enter'ın default davranışlarını engelle (ör: form submit vs)
+      e.preventDefault();
+      btnStart.click();
+    });
+
+    btnClear.addEventListener("click", clearToday);
+    btnClear2.addEventListener("click", clearToday);
+
+    btnEdit.addEventListener("click", () => {
+      showSetup();
+      if(Number.isFinite(storedStartMinutes)){
+        startTime.value = minutesToTime(storedStartMinutes);
+        // kullanıcı klavyeden direkt yazacaksa kolay olsun
+        startTime.focus();
+      }
+    });
+
+    // ======= Init =======
+    (function init(){
+      if(loadTodayIfExists()){
+        showRunning();
+      }else{
+        showSetup();
+      }
+    })();
+  </script>
+</body>
+</html>
